@@ -15,7 +15,7 @@ import zlib
 W = H = 1024         # output pixels
 S = W / 1000.0       # design units (0..1000) -> pixels
 
-BULB = (500.0, 170.0)
+BULB = (500.0, 285.0)
 
 
 # ----------------------------------------------------------------- canvas
@@ -264,21 +264,33 @@ def scene(cv):
     for x in (220, 780):
         draw(cv, capsule(x, 110, x, 510, 4), "0a1228", 0.6)
 
+    frost(cv)
+    upper_shelf(cv)
+
     # glass shelf: surface seen from above, then its bright front edge
     draw(cv, polygon([(120, 520), (880, 520), (1010, 815), (-10, 815)]), "1d3566",
          shade=vgrad(520, 815, hexc("1e3768"), hexc("2f528f")))
-    draw(cv, rrect(-10, 808, 1010, 846, 6), "7fb4d8", shade=vgrad(808, 846, hexc("b6e0f6"), hexc("4d7fa8")))
+    # thick glass front edge with a bright rim line and a darker underside
+    draw(cv, rrect(-10, 804, 1010, 850, 4), "7fb4d8", shade=vgrad(804, 850, hexc("9fd2ee"), hexc("3f6f99")))
+    draw(cv, capsule(-10, 808, 1010, 808, 2.5), "e8f8ff")
+    draw(cv, capsule(-10, 828, 1010, 828, 1.5), "cdeeff", 0.5)
+    draw(cv, rrect(-10, 850, 1010, 860, 0), "05091a", 0.7)
+    # glass sheen on the shelf top
+    draw(cv, polygon([(200, 560), (260, 560), (120, 800), (40, 800)]), "bfe6ff", 0.06)
+    draw(cv, polygon([(300, 560), (320, 560), (210, 800), (175, 800)]), "bfe6ff", 0.05)
 
     # crisper drawer below
     draw(cv, rrect(-10, 846, 1010, 1010, 0), "101c3c", shade=vgrad(846, 1000, hexc("152550"), hexc("070d1e")))
     draw(cv, rrect(40, 872, 960, 1060, 30), "2a3f6c", 0.5)
     draw(cv, capsule(360, 910, 640, 910, 11), "0a1226", 0.8)
 
+    group(1.0, 0, 90)
     clock(cv)
+    group()
 
     # --- characters on the shelf (each drawn in its own local frame, then scaled)
     # back row first (further away, smaller), the butter last and biggest
-    group(1.3, -165, -300)
+    group(1.15, -134, -168)
     tomato_pool(cv)
     group(1.25, -100, -262)
     egg_on_towel(cv)
@@ -289,6 +301,68 @@ def scene(cv):
     group()
 
     door_rack(cv)
+
+
+def upper_shelf(cv):
+    """A glass shelf across the top, seen from just below, with food at rest on it.
+    Setting only: no faces, low light."""
+    base = 206
+    # egg carton
+    draw(cv, rrect(150, 160, 340, base, 6), "3c4260")
+    for k in range(5):
+        draw(cv, ellipse(172 + k * 37, 160, 17, 11), "4a5170")
+    draw(cv, capsule(150, 178, 340, 178, 1.5), "2a3048")
+    # jar of pickles
+    draw(cv, rrect(372, 112, 440, base, 12), "26443e", shade=vgrad(112, base, hexc("2f5a4c"), hexc("1a2e2c")))
+    draw(cv, rrect(366, 98, 446, 118, 5), "5a4a32")
+    for (x, y) in ((392, 150), (418, 175), (398, 190)):
+        draw(cv, ellipse(x, y, 8, 18, 0.3), "3c6a3a", 0.8)
+    draw(cv, capsule(380, 125, 380, 195, 3), "9ec8c0", 0.25)
+    # covered dish under foil
+    draw(cv, ellipse(640, 200, 90, 12), "2c3350")
+    dome_f, dome_bb = ellipse(640, 200, 80, 58)
+    draw(cv, (lambda x, y: max(dome_f(x, y), y - 200), dome_bb), "5a6582",
+         shade=vgrad(140, 200, hexc("6f7a98"), hexc("3a4260")))
+    draw(cv, rrect(550, 196, 730, 212, 4), "3a4260")
+    draw(cv, polyline([(600, 160), (622, 150), (650, 158), (676, 148)], 1.6), "9aa6c4", 0.5)
+    # tall bottle
+    draw(cv, rrect(770, 92, 818, base, 14), "3a2238", shade=vgrad(92, base, hexc("4a2c46"), hexc("241428")))
+    draw(cv, rrect(784, 44, 804, 100, 6), "3a2238")
+    draw(cv, rrect(781, 34, 807, 50, 4), "6a5a7a")
+    draw(cv, capsule(778, 110, 778, 190, 2.5), "b08ab0", 0.3)
+    # low light up here: it stays setting, the eye goes to the shelf below
+    draw(cv, rrect(-10, -10, 858, 204, 0), "070c1c", 0.5)
+    # the glass shelf: bright front edge, then its underside receding to the back wall
+    draw(cv, polygon([(-10, 222), (1010, 222), (880, 252), (120, 252)]), "a6d4f0", 0.22)
+    draw(cv, rrect(-10, 204, 1010, 224, 3), "7fb4d8", shade=vgrad(204, 224, hexc("a9daf4"), hexc("4a7aa4")))
+    draw(cv, capsule(-10, 207, 1010, 207, 2), "e8f8ff")
+
+
+def crystal(cv, x, y, r, alpha=0.8):
+    for k in range(3):
+        a = k * math.pi / 3 + 0.2
+        dx, dy = r * math.cos(a), r * math.sin(a)
+        draw(cv, capsule(x - dx, y - dy, x + dx, y + dy, max(1.2, r * 0.09)), "e4f6ff", alpha)
+        for sgn in (-1, 1):
+            mx, my = x + sgn * dx * 0.55, y + sgn * dy * 0.55
+            for t in (-0.6, 0.6):
+                b = a + t + (0 if sgn > 0 else math.pi)
+                draw(cv, capsule(mx, my, mx + r * 0.3 * math.cos(b), my + r * 0.3 * math.sin(b),
+                                 max(1.0, r * 0.06)), "e4f6ff", alpha)
+
+
+def frost(cv):
+    """Cold: frost bloom in the back corners and a few ice crystals."""
+    for (x, y, a, b) in ((130, 262, 120, 60), (870, 262, 120, 60), (130, 520, 90, 40), (870, 520, 90, 40)):
+        draw(cv, ellipse(x, y, a, b), "cfeaff", 0.16, soft=40)
+    draw(cv, rrect(120, 252, 880, 268, 0), "dff2ff", 0.12, soft=8)
+    for (x, y, r) in ((165, 300, 16), (232, 276, 10), (150, 360, 9), (835, 300, 15), (770, 280, 9),
+                      (850, 365, 10), (160, 480, 8), (842, 470, 8)):
+        crystal(cv, x, y, r)
+    # ice crust along the back of the shelf
+    for k in range(14):
+        x = 140 + k * 53
+        draw(cv, ellipse(x, 520, 30, 6), "dff2ff", 0.25, soft=4)
 
 
 def seven_seg(cv, x, y, w, h, digit, col):
@@ -312,16 +386,30 @@ def clock(cv):
 
 
 def door_rack(cv):
-    # door liner strip
-    draw(cv, polygon([(905, -10), (1010, -10), (1010, 1010), (905, 1010)]), "17264c",
-         shade=vgrad(0, 1000, hexc("1c2f5c"), hexc("0b1430")))
-    # milk carton in the rack
-    draw(cv, rrect(915, 330, 1010, 520, 6), "e9eef6")
-    draw(cv, polygon([(915, 330), (962, 285), (1010, 330)]), "d4dbe8")
-    draw(cv, rrect(915, 410, 1010, 455, 0), "3b78c4")
-    # rack bar
-    draw(cv, rrect(898, 470, 1010, 530, 10), "8fc3e6", 0.55)
-    draw(cv, capsule(898, 470, 1010, 470, 5), "b9e0f7")
+    # door liner seen from inside, with its rounded inner edge
+    draw(cv, polygon([(858, -10), (1010, -10), (1010, 1010), (858, 1010)]), "17264c",
+         shade=vgrad(0, 1000, hexc("1e3260"), hexc("0b1430")))
+    draw(cv, capsule(860, -10, 860, 1010, 4), "3a5488")
+    # upper bin: milk carton and two bottles behind the rail
+    draw(cv, rrect(960, 300, 990, 520, 10), "2f5a32", shade=vgrad(300, 520, hexc("3d7440"), hexc("1f3e22")))
+    draw(cv, rrect(967, 262, 983, 305, 5), "2f5a32")
+    draw(cv, rrect(964, 252, 986, 266, 3), "c9a64a")
+    draw(cv, rrect(872, 300, 950, 520, 6), "e9eef6", shade=vgrad(300, 520, hexc("f4f7fb"), hexc("c6cfdd")))
+    draw(cv, polygon([(872, 300), (911, 262), (950, 300)]), "d4dbe8")
+    draw(cv, rrect(905, 250, 917, 266, 2), "d4dbe8")
+    draw(cv, rrect(872, 378, 950, 422, 0), "3b78c4")
+    draw(cv, circle(911, 400, 13), "e9eef6")
+    draw(cv, rrect(994, 330, 1012, 520, 6), "7a2a2a")
+    # the rail and the clear front of the bin
+    draw(cv, rrect(864, 455, 1010, 540, 8), "8fc3e6", 0.4)
+    draw(cv, capsule(864, 455, 1010, 455, 5), "c9ecff")
+    draw(cv, capsule(864, 538, 1010, 538, 3), "6f9fc6")
+    # lower bin: jar tops behind its rail
+    draw(cv, rrect(880, 700, 940, 790, 10), "6a2a22")
+    draw(cv, rrect(884, 690, 936, 706, 4), "c9c2b0")
+    draw(cv, rrect(952, 690, 1004, 790, 10), "c7a63a", 0.9)
+    draw(cv, rrect(864, 745, 1010, 815, 8), "8fc3e6", 0.4)
+    draw(cv, capsule(864, 745, 1010, 745, 5), "c9ecff")
 
 
 def egg_on_towel(cv):
@@ -353,20 +441,31 @@ def butter_on_lounger(cv):
     cx = 515
     shadow(cv, cx, 712, 170, 20)
     # lounger: lettuce leaf. Legs, then the leaf bed with a raised back on the left.
-    for lx in (395, 640):
-        draw(cv, capsule(lx, 660, lx, 708, 5), "9aa6b8")
-    leaf = polygon([(355, 600), (390, 585), (430, 640), (660, 640), (690, 650), (665, 672), (420, 672), (360, 640)])
-    draw(cv, leaf, "5fbf4a", shade=vgrad(585, 672, hexc("8be06a"), hexc("3f9a36")))
-    for k in range(5):
-        x = 440 + k * 45
-        draw(cv, capsule(x, 645, x + 22, 668, 2.2), "a8ec8a", 0.7)
-    draw(cv, capsule(370, 610, 660, 658, 3), "c6f5a8", 0.6)
+    for lx in (400, 640):
+        draw(cv, capsule(lx, 670, lx - 10, 710, 4), "9aa6b8")
+    draw(cv, capsule(398, 684, 650, 684, 3), "8a96aa")
+    leaf = polygon([(352, 596), (388, 578), (432, 636), (668, 636), (700, 652), (672, 680), (420, 680), (356, 642)])
+    LG, DG = hexc("8be06a"), hexc("3f9a36")
+    draw(cv, leaf, "5fbf4a", shade=vgrad(578, 680, LG, DG))
+    # ruffled lettuce edge
+    for k in range(14):
+        x = 425 + k * 19
+        draw(cv, ellipse(x, 680, 12, 6, 0.3 * (1 if k % 2 else -1)), "3f9a36")
+    for (x, y, ang) in ((352, 612, 1.3), (356, 632, 1.0), (366, 592, 1.7), (382, 580, 2.2), (700, 660, -0.9)):
+        draw(cv, ellipse(x, y, 11, 6, ang), "5fbf4a", shade=vgrad(570, 690, LG, DG))
+    # pale midrib and veins
+    draw(cv, polyline([(362, 612), (430, 660), (690, 664)], 3.2), "d6f7bf", 0.9)
+    for k in range(10):
+        x = 440 + k * 24
+        draw(cv, capsule(x, 664, x + 12, 684, 1.8), "c6f5a8", 0.8)
 
     # melted puddle dripping off the lounger and onto the glass
     draw(cv, ellipse(560, 708, 110, 16), "f3c63a")
     draw(cv, ellipse(545, 704, 60, 7), "ffe58a", 0.8)
-    for (x, y0, y1, r) in ((600, 668, 704, 6), (662, 668, 690, 5)):
-        draw(cv, capsule(x, y0, x, y1, r), "f3c63a")
+    # short drips hanging off the leaf, with drops falling
+    for (x, y1) in ((520, 694), (585, 698)):
+        draw(cv, capsule(x, 684, x, y1, 4), "f3c63a")
+        draw(cv, ellipse(x, y1 + 9, 3.5, 5), "f3c63a")
 
     # the butter: a chunky block bent over the backrest, going soft at the edges
     Y0, Y1, Y2 = hexc("fff3a6"), hexc("ffd84a"), hexc("e8a923")
@@ -378,8 +477,11 @@ def butter_on_lounger(cv):
     draw(cv, front, Y1, shade=vgrad(566, 664, hexc("ffe46a"), hexc("f2bd32")))
     # sagging melt bulges along the bottom edge
     draw(cv, ellipse(560, 662, 96, 11), Y1, shade=vgrad(650, 674, hexc("f8cc40"), hexc("e8a923")))
-    # melting blob sliding off the far end
-    draw(cv, ellipse(678, 664, 20, 12), "f6c83e")
+    # melted butter pouring off the far end of the lounger into the puddle
+    draw(cv, polygon([(654, 626), (672, 614), (680, 640), (684, 668), (676, 684), (662, 684), (654, 664)]),
+         "f6c83e", shade=vgrad(614, 684, hexc("ffd84a"), hexc("eeb52c")))
+    draw(cv, ellipse(669, 684, 10, 8), "eeb52c")
+    draw(cv, ellipse(669, 702, 4, 6), "f3c63a")
     draw(cv, capsule(470, 600, 640, 600, 3), "fffbe0", 0.9)
     # face on the raised end
     shades(cv, 413, 598, 14, 5, 0.58)
@@ -458,8 +560,10 @@ def light(cv):
             G[i] = G[i] * k * 1.0 + glow * 0.86
             B[i] = B[i] * k * 0.86 + glow * 0.55
     # bulb housing: a dark cap lit from below
-    draw(cv, rrect(425, 70, 575, 128, 16), "2a3350", shade=vgrad(70, 128, hexc("1c2440"), hexc("5a6688")))
-    draw(cv, rrect(440, 118, 560, 142, 8), "7c88a8")
+    bx, by = BULB
+    draw(cv, rrect(bx - 75, by - 70, bx + 75, by - 30, 14), "2a3350",
+         shade=vgrad(by - 70, by - 30, hexc("1c2440"), hexc("5a6688")))
+    draw(cv, rrect(bx - 60, by - 38, bx + 60, by - 18, 8), "7c88a8")
     # the bulb itself, a hot core
     draw(cv, circle(BULB[0], BULB[1], 36), "fffbe8", soft=6)
     draw(cv, circle(BULB[0], BULB[1], 24), "ffffff")
