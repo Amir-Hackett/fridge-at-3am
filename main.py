@@ -12,7 +12,7 @@ import os
 import struct
 import zlib
 
-W = H = 800          # output pixels
+W = H = 1024         # output pixels
 S = W / 1000.0       # design units (0..1000) -> pixels
 
 BULB = (500.0, 170.0)
@@ -29,6 +29,7 @@ class Canvas:
     def fill(self, sdf, bbox, color, alpha=1.0, shade=None, soft=0.0):
         """Fill the region sdf<0 (design units). soft widens the edge (design units)."""
         x0, y0, x1, y1 = bbox
+        x0, y0, x1, y1 = x0 - soft, y0 - soft, x1 + soft, y1 + soft
         px0 = max(0, int(x0 * S) - 2)
         py0 = max(0, int(y0 * S) - 2)
         px1 = min(self.w, int(x1 * S) + 3)
@@ -96,8 +97,27 @@ def ellipse(cx, cy, a, b, ang=0.0):
         dx, dy = x - cx, y - cy
         lx = dx * c + dy * s
         ly = -dx * s + dy * c
-        return (math.sqrt((lx / a) ** 2 + (ly / b) ** 2) - 1.0) * m
+        k0 = math.hypot(lx / a, ly / b)
+        k1 = math.hypot(lx / (a * a), ly / (b * b))
+        return k0 * (k0 - 1.0) / k1 if k1 > 1e-9 else -m
     e = max(a, b)
+    return f, (cx - e, cy - e, cx + e, cy + e)
+
+
+def egg(cx, cy, a, b, ang=0.0):
+    """Egg outline: an ellipse whose far end (+x) is narrower."""
+    c, s = math.cos(ang), math.sin(ang)
+    m = min(a, b)
+
+    def f(x, y):
+        dx, dy = x - cx, y - cy
+        lx = dx * c + dy * s
+        ly = -dx * s + dy * c
+        ly = ly / (1.0 - 0.17 * max(-1.0, min(1.0, lx / a)))
+        k0 = math.hypot(lx / a, ly / b)
+        k1 = math.hypot(lx / (a * a), ly / (b * b))
+        return k0 * (k0 - 1.0) / k1 if k1 > 1e-9 else -m
+    e = max(a, b) * 1.2
     return f, (cx - e, cy - e, cx + e, cy + e)
 
 
@@ -184,8 +204,23 @@ def vgrad(y0, y1, c0, c1):
 
 
 # ----------------------------------------------------------------- helpers
+XF = [1.0, 0.0, 0.0]   # current group transform: world = local * k + (tx, ty)
+
+
+def group(k=1.0, tx=0.0, ty=0.0):
+    XF[0], XF[1], XF[2] = k, tx, ty
+
+
 def draw(cv, shape, color, alpha=1.0, shade=None, soft=0.0):
     f, bb = shape
+    k, tx, ty = XF
+    if k != 1.0 or tx or ty:
+        f0, sh0 = f, shade
+        f = lambda x, y: f0((x - tx) / k, (y - ty) / k) * k
+        if sh0 is not None:
+            shade = lambda x, y: sh0((x - tx) / k, (y - ty) / k)
+        bb = (bb[0] * k + tx, bb[1] * k + ty, bb[2] * k + tx, bb[3] * k + ty)
+        soft = soft * k
     cv.fill(f, bb, hexc(color) if isinstance(color, str) else color, alpha, shade, soft)
 
 
@@ -220,37 +255,40 @@ def shades(cv, x, y, lens, gap, ang=0.0):
 def scene(cv):
     # back wall and box interior in perspective
     draw(cv, rrect(-10, -10, 1010, 1010, 0), "0c1631", shade=vgrad(0, 1000, hexc("16274f"), hexc("0a1228")))
-    draw(cv, polygon([(0, 0), (130, 95), (130, 620), (0, 720)]), "0e1a3a",
-         shade=vgrad(0, 720, hexc("1b2d5a"), hexc("0d1733")))
-    draw(cv, polygon([(1000, 0), (870, 95), (870, 620), (1000, 720)]), "0e1a3a",
-         shade=vgrad(0, 720, hexc("1b2d5a"), hexc("0d1733")))
-    draw(cv, polygon([(0, 0), (1000, 0), (870, 95), (130, 95)]), "1a2c58")
+    draw(cv, polygon([(0, 0), (120, 80), (120, 520), (0, 610)]), "0e1a3a",
+         shade=vgrad(0, 610, hexc("1b2d5a"), hexc("0d1733")))
+    draw(cv, polygon([(1000, 0), (880, 80), (880, 520), (1000, 610)]), "0e1a3a",
+         shade=vgrad(0, 610, hexc("1b2d5a"), hexc("0d1733")))
+    draw(cv, polygon([(0, 0), (1000, 0), (880, 80), (120, 80)]), "1a2c58")
+    # faint grooves of the shelf supports on the back wall
+    for x in (220, 780):
+        draw(cv, capsule(x, 110, x, 510, 4), "0a1228", 0.6)
 
-    # bulb housing and bulb
-    draw(cv, rrect(430, 80, 570, 140, 16), "8c96ad")
-    draw(cv, rrect(445, 125, 555, 150, 8), "6b7590")
-
-    # glass shelf: surface, front edge
-    draw(cv, polygon([(130, 620), (870, 620), (1000, 735), (0, 735)]), "1d3566",
-         shade=vgrad(620, 735, hexc("223d73"), hexc("2c4c86")))
-    draw(cv, rrect(-10, 728, 1010, 760, 6), "7fb4d8", shade=vgrad(728, 760, hexc("a9d6f0"), hexc("4d7fa8")))
+    # glass shelf: surface seen from above, then its bright front edge
+    draw(cv, polygon([(120, 520), (880, 520), (1010, 815), (-10, 815)]), "1d3566",
+         shade=vgrad(520, 815, hexc("1e3768"), hexc("2f528f")))
+    draw(cv, rrect(-10, 808, 1010, 846, 6), "7fb4d8", shade=vgrad(808, 846, hexc("b6e0f6"), hexc("4d7fa8")))
 
     # crisper drawer below
-    draw(cv, rrect(-10, 760, 1010, 1010, 0), "101c3c", shade=vgrad(760, 1000, hexc("152550"), hexc("070d1e")))
-    draw(cv, rrect(40, 790, 960, 1040, 30), "2a3f6c", 0.55)
-    draw(cv, capsule(330, 830, 670, 830, 12), "0a1226", 0.8)
+    draw(cv, rrect(-10, 846, 1010, 1010, 0), "101c3c", shade=vgrad(846, 1000, hexc("152550"), hexc("070d1e")))
+    draw(cv, rrect(40, 872, 960, 1060, 30), "2a3f6c", 0.5)
+    draw(cv, capsule(360, 910, 640, 910, 11), "0a1226", 0.8)
 
-    # digital temperature display on the left wall, reading 3:00
     clock(cv)
 
-    # door rack on the right edge (seen from inside)
-    door_rack(cv)
-
-    # --- characters on the shelf
-    egg_on_towel(cv)
-    butter_on_lounger(cv)
+    # --- characters on the shelf (each drawn in its own local frame, then scaled)
+    # back row first (further away, smaller), the butter last and biggest
+    group(1.3, -150, -300)
     tomato_pool(cv)
+    group(1.25, -100, -262)
+    egg_on_towel(cv)
+    group(1.3, -89, -247)
     umbrella(cv, 330, 690)
+    group(1.6, -350, -349)
+    butter_on_lounger(cv)
+    group()
+
+    door_rack(cv)
 
 
 def seven_seg(cv, x, y, w, h, digit, col):
@@ -301,13 +339,14 @@ def egg_on_towel(cv):
             b1 = 78 + (t0 + 1 / 6) * 244
             draw(cv, polygon([(x0, 668), (x1, 668), (b1, 712), (b0, 712)]), "e0453c")
     # the egg lying back, head to the left, tilted up a little
-    eg = ellipse(cx, 662, 92, 58, -0.12)
-    draw(cv, eg, "f6ead6", shade=lambda x, y: mix(hexc("fff6e6"), hexc("d9c4a2"), max(0.0, min(1.0, (y - 610) / 110))))
-    # face
-    shades(cv, cx - 42, 642, 15, 6, -0.12)
-    draw(cv, arc(cx - 40, 660, 15, 0.3, 2.8, 2.6), "5a3a2a")
-    # little arm behind the head
-    draw(cv, arc(cx - 85, 640, 22, -1.6, 0.6, 4), "d9c4a2")
+    eg = egg(cx, 618, 80, 58, -math.pi / 2 - 0.32)
+    draw(cv, eg, "fbf4e6", shade=lambda x, y: mix(hexc("fffef9"), hexc("d8cbb4"), max(0.0, min(1.0, (x - 150) / 130))))
+    draw(cv, ellipse(cx - 22, 585, 14, 30, -0.3), "ffffff", 0.8, soft=5)
+    # face, tilted with the lean
+    shades(cv, cx + 4, 600, 14, 5, -0.32)
+    draw(cv, arc(cx + 10, 616, 15, 0.4, 2.6, 2.6), "5a3a2a")
+    # a little arm resting on its belly
+    draw(cv, arc(cx + 18, 640, 20, -0.2, 1.9, 4.2), "d8cbb4")
 
 
 def butter_on_lounger(cv):
@@ -326,22 +365,29 @@ def butter_on_lounger(cv):
     # melted puddle dripping off the lounger and onto the glass
     draw(cv, ellipse(560, 708, 110, 16), "f3c63a")
     draw(cv, ellipse(545, 704, 60, 7), "ffe58a", 0.8)
-    for (x, y0, y1, r) in ((470, 668, 690, 7), (560, 668, 704, 9), (640, 668, 696, 6)):
+    for (x, y0, y1, r) in ((600, 668, 704, 6), (662, 668, 690, 5)):
         draw(cv, capsule(x, y0, x, y1, r), "f3c63a")
 
-    # the butter: a slumped block, top sagging, lying back with its head on the raised end
-    body = polygon([(385, 598), (420, 588), (470, 618), (610, 622), (650, 630), (655, 650),
-                    (640, 660), (430, 662), (395, 640)])
-    draw(cv, body, "ffd84a", shade=vgrad(588, 662, hexc("fff0a0"), hexc("f0b92e")))
-    draw(cv, capsule(470, 624, 640, 632, 4), "fff6c4", 0.8)
-    # melting blobs sliding off the far end
-    draw(cv, circle(655, 648, 14), "ffd84a")
-    draw(cv, ellipse(668, 664, 16, 9), "f6c83e")
+    # the butter: a chunky block bent over the backrest, going soft at the edges
+    Y0, Y1, Y2 = hexc("fff3a6"), hexc("ffd84a"), hexc("e8a923")
+    top = polygon([(392, 566), (410, 546), (470, 588), (672, 588), (654, 606), (452, 606)])
+    draw(cv, top, Y0)
+    end = polygon([(654, 606), (672, 588), (672, 642), (654, 664)])
+    draw(cv, end, Y2)
+    front = polygon([(392, 566), (452, 606), (654, 606), (654, 664), (432, 664), (380, 622)])
+    draw(cv, front, Y1, shade=vgrad(566, 664, hexc("ffe46a"), hexc("f2bd32")))
+    # sagging melt bulges along the bottom edge
+    draw(cv, ellipse(560, 662, 96, 11), Y1, shade=vgrad(650, 674, hexc("f8cc40"), hexc("e8a923")))
+    # melting blob sliding off the far end
+    draw(cv, ellipse(678, 664, 20, 12), "f6c83e")
+    draw(cv, capsule(470, 600, 640, 600, 3), "fffbe0", 0.9)
     # face on the raised end
-    shades(cv, 415, 610, 13, 5, 0.35)
-    draw(cv, arc(424, 628, 12, 0.6, 2.6, 2.4), "7a4a12")
+    shades(cv, 413, 598, 14, 5, 0.58)
+    draw(cv, arc(410, 622, 13, 0.9, 2.9, 2.6), "7a4a12")
+    # little arms folded behind the head
+    draw(cv, arc(383, 580, 20, 1.2, 3.6, 4.5), "f2bd32")
     # sweat drop
-    draw(cv, circle(452, 600, 5), "fff6c4")
+    draw(cv, ellipse(452, 575, 5, 8), "fffbe0")
 
 
 def tomato_pool(cv):
@@ -400,7 +446,7 @@ def light(cv):
     R, G, B, w = cv.r, cv.g, cv.b, cv.w
     bx, by = BULB[0] * S, BULB[1] * S
     sig2 = (520 * S) ** 2
-    g2 = (70 * S) ** 2
+    g2 = (55 * S) ** 2
     for py in range(cv.h):
         dy2 = (py + 0.5 - by) ** 2
         row = py * w
@@ -408,10 +454,13 @@ def light(cv):
             d2 = (px + 0.5 - bx) ** 2 + dy2
             k = 0.32 + 1.0 * math.exp(-d2 / sig2)
             i = row + px
-            glow = 260.0 * g2 / (d2 + g2)
+            glow = 210.0 * g2 / (d2 + g2)
             R[i] = R[i] * k * 1.08 + glow
             G[i] = G[i] * k * 1.0 + glow * 0.86
             B[i] = B[i] * k * 0.86 + glow * 0.55
+    # bulb housing: a dark cap lit from below
+    draw(cv, rrect(425, 70, 575, 128, 16), "2a3350", shade=vgrad(70, 128, hexc("1c2440"), hexc("5a6688")))
+    draw(cv, rrect(440, 118, 560, 142, 8), "7c88a8")
     # the bulb itself, a hot core
     draw(cv, circle(BULB[0], BULB[1], 36), "fffbe8", soft=6)
     draw(cv, circle(BULB[0], BULB[1], 24), "ffffff")
