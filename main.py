@@ -278,7 +278,7 @@ def scene(cv):
 
     # --- characters on the shelf (each drawn in its own local frame, then scaled)
     # back row first (further away, smaller), the butter last and biggest
-    group(1.3, -150, -300)
+    group(1.3, -165, -300)
     tomato_pool(cv)
     group(1.25, -100, -262)
     egg_on_towel(cv)
@@ -384,10 +384,9 @@ def butter_on_lounger(cv):
     # face on the raised end
     shades(cv, 413, 598, 14, 5, 0.58)
     draw(cv, arc(410, 622, 13, 0.9, 2.9, 2.6), "7a4a12")
-    # little arms folded behind the head
-    draw(cv, arc(383, 580, 20, 1.2, 3.6, 4.5), "f2bd32")
-    # sweat drop
+    # sweat drops: it is getting a little too much sun
     draw(cv, ellipse(452, 575, 5, 8), "fffbe0")
+    draw(cv, ellipse(372, 600, 4, 7), "fffbe0")
 
 
 def tomato_pool(cv):
@@ -452,7 +451,7 @@ def light(cv):
         row = py * w
         for px in range(w):
             d2 = (px + 0.5 - bx) ** 2 + dy2
-            k = 0.32 + 1.0 * math.exp(-d2 / sig2)
+            k = 0.36 + 1.0 * math.exp(-d2 / sig2)
             i = row + px
             glow = 210.0 * g2 / (d2 + g2)
             R[i] = R[i] * k * 1.08 + glow
